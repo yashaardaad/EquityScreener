@@ -39,8 +39,8 @@ cache/
 *.swp
 *.swo
 
-# Output
-output/
+# Output (top-level only, not src/equity_screener/output/)
+/output/
 *.csv
 *.xlsx
 
