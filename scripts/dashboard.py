@@ -166,6 +166,10 @@ if run_clicked:
             }
             st.success(f"Screen complete — {len(results)} stocks returned.")
         except Exception as e:
+            # Reset the singleton so next attempt gets a fresh connection
+            from equity_screener.connection.wrds_client import WRDSClient
+            WRDSClient._connection = None
+            WRDSClient._instance = None
             st.error(f"Error running screen: {e}")
 
 

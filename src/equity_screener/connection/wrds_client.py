@@ -49,14 +49,28 @@ class WRDSClient:
 
     @property
     def connection(self) -> wrds.Connection:
-        """Get the active WRDS connection."""
+        """Get the active WRDS connection, reconnecting if necessary."""
         if self._connection is None:
             self._connect()
         return self._connection
 
+    def _rollback(self) -> None:
+        """Rollback any pending transaction to restore connection to a usable state."""
+        try:
+            if self._connection is not None:
+                self._connection.connection.rollback()
+        except Exception:
+            # Connection is truly broken — force reconnect
+            self._connection = None
+            self._connect()
+
     def raw_sql(self, query: str, params: Optional[dict] = None) -> pd.DataFrame:
         """Execute raw SQL query and return results as DataFrame."""
-        return self.connection.raw_sql(query, params=params)
+        try:
+            return self.connection.raw_sql(query, params=params)
+        except Exception:
+            self._rollback()
+            raise
 
     def get_table(
         self,
@@ -67,13 +81,17 @@ class WRDSClient:
         date_cols: Optional[list[str]] = None,
     ) -> pd.DataFrame:
         """Fetch entire table or specified columns."""
-        return self.connection.get_table(
-            library=library,
-            table=table,
-            columns=columns,
-            obs=obs,
-            date_cols=date_cols,
-        )
+        try:
+            return self.connection.get_table(
+                library=library,
+                table=table,
+                columns=columns,
+                obs=obs,
+                date_cols=date_cols,
+            )
+        except Exception:
+            self._rollback()
+            raise
 
     def close(self) -> None:
         """Close the WRDS connection."""
